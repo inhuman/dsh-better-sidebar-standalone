@@ -279,3 +279,60 @@ Text list for the current unreleased cycle: [CONTRIBUTORS.md](./CONTRIBUTORS.md)
 <div align="center">
   <sub>MIT License · Built for the <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> ecosystem · discover more plugins under <a href="https://github.com/topics/dsh-better-sidebar">topic dsh-better-sidebar</a></sub>
 </div>
+
+---
+
+# 🍴 Inhuman fork
+
+This repository is a **fork of [omdsh-dev/DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) v0.33.0** (MIT).
+It carries one behaviour fix on top of the upstream tag, nothing else — no Modus-specific code.
+
+## What changed
+
+Side Chat multiplexes a fresh thread's state through the session list summary; when a member
+misses the `add` event that should register the fresh thread, the summary never appears and the
+`running` flag never flips. The fallback poll was gated on `running`, so the transcript silently
+stalled forever, and the accepted prompt was never surfaced (the thinking row stayed hidden).
+
+This fork:
+
+1. **Keeps polling after the prompt is accepted.** The poll runs while `running` **or** the accepted
+   prompt is still visible (local echo, unclaimed inbox row, trailing pending input), at a 2500 ms
+   self-scheduling cadence while starting, and the tick awaits both `fetchThread` and `fetchInfo`.
+2. **Takes the run-state from the live info too**, `info.status === "running"`, instead of the list
+   summary alone.
+3. **Keeps the thinking row visible** while the accepted prompt awaits its durable reply row.
+4. **Opens a freshly saved session reliably**: refresh the session catalog, then open the id through
+   the workspace surface (`uiWorkspace.openSession`), falling back to `sessions.open`.
+5. **Corrects the copy** (zh/en/ru): a side chat runs on the main conversation's model **without** its
+   chat history — it does not inherit the conversation's context.
+
+The patch commit is `fix/sidechat-polling` (`fix(sidechat): keep polling and surface the accepted prompt`).
+Upstream PR: see `fix/sidechat-polling` on GitHub.
+
+## Why a fork
+
+`dsh-better-sidebar@0.33.0` is the exact baseline Modus pins in its *better-install-ui* artifact lock.
+Upstream v0.34.0-alpha.x had not shipped when this fix was needed, so the fix is maintained here as a
+clean, rebaseable patch on the release tag.
+
+## Updating
+
+```bash
+git fetch upstream
+git checkout main
+git reset --hard upstream/v0.34.0        # or the next upstream release tag
+git cherry-pick fix/sidechat-polling     # re-apply the patch on top
+# resolve conflicts in src/client/SideChatView.tsx if upstream refactored it, then:
+pnpm typecheck && pnpm build
+```
+
+The `main` branch stays behind upstream only by the patch commit; the branch `fix/sidechat-polling`
+is what gets submitted to upstream.
+
+## License / provenance
+
+MIT — original copyright retained in [LICENSE](./LICENSE) (upstream `dsh-external`). All changes in the
+patch commit are by the Inhuman fork maintainers. Original package: `dsh-better-sidebar@0.33.0`,
+npm tarball `https://registry.npmjs.org/dsh-better-sidebar/-/dsh-better-sidebar-0.33.0.tgz`,
+upstream repository `https://github.com/omdsh-dev/DSH-better-sidebar` (tag `v0.33.0`).
